@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de apresentação de API</title>
+    <link rel="stylesheet" href="style/style.css">
+</head>
+<body>
+    <div id="app"></div>
+
+<!-- Tela de Login  -->
+
+<section id="login" class="login">
+    <div class="login-card">
+        <div class="logo" aria-hidden="true"></div>
+        <h2>Login</h2>
+        <p class="sub"> autenticação <JWT class="express js"></JWT>
+        </p>
+        <form id="login-form">
+            <label>E-mail
+                <input type="email" id="email" placeholder="Email" autocomplete="username" required>
+            </label>
+
+            <label>
+                <div class="senha">
+                    <input type="password" id="password" placeholder="*********" autocomplete="current-password"
+                        required>
+                    <button type="button" id="ver-senha" class="ghost">mostrar </button>
+                </div>
+            </label>
+            <p id="login-erro" class="erro" role="alert" hidden></p>
+            <button type="submit" id="btn-login" class="primaria">Entrar</button>
+        </form>
+        <p class="dica">Use suas credenciais para acessar o painel<code>login</code>do serviço</p>
+    </div>  
+
+    <div class="demo">
+        <p>Contas de demonstração</p>
+        <button type="button" class="ghost" data-demo-email="admin@exemplo.com" data-demo-senha="admin123">Preencher como admin</button>
+        <button type="button" class="ghost" data-demo-email="ana@exemplo.com" data-demo-senha="ana12345">Preencher como usuário comum</button>
+    </div>
+</section>
+
+<div id="tela-app" class="app" hidden>
+    <aside class="menu">
+        <div class="marca"><span>Painel</span></div>
+        <nav id="nav">
+            <button type="button" data-view="geral" class="ativo">Visão Geral</button>
+            <button type="button" data-view="perfil">Usuários</button>
+            <button type="button" data-view="admin">Administração</button>
+            <button type="button" data-view="cep">Consulta CEP</button>
+            <button type="button" data-view="token">Inspetor token</button>
+            <button type="button" data-view="log">Histórico</button>
+        </nav>
+        <button type="button" id="btn-sair" class="sair">Sair</button>
+    </aside>
+
+    <main class="conteudo">
+        <header class="topo">
+            <h1 id="titulo-view">Visão geral</h1>
+            <div class="topo-info">
+                <span id="chip-usuario" class="chip"></span>
+                <span id="chip-papel" class="papel"></span>
+                <span id="chip-expira" class="expira" title="Tempo restante do token"></span>
+            </div>
+        </header>
+
+        <!-- Visão geral -->
+        <section class="view" id="view-geral" data-panel="geral">
+            <div class="stats">
+                <div class="stat"><span class="stat-rotulo">Usuário</span><strong id="st-usuario">-</strong></div>
+                <div class="stat"><span class="stat-rotulo">Papel</span><strong id="st-papel">-</strong></div>
+                <div class="stat"><span class="stat-rotulo">Token expira em</span><strong id="st-expira">-</strong></div>
+                <div class="stat"><span class="stat-rotulo">Requisições feitas</span><strong id="st-reqs">0</strong></div>
+            </div>
+
+            <div class="card">
+                <h2>Fluxo de autenticação JWT</h2>
+                <p class="nota">O cliente guarda o token e o envia a cada requisição. O servidor verifica a assinatura antes de liberar o acesso.</p>
+                <ol class="fluxo" id="fluxo">
+                    <li data-passo="1"><b>Cliente</b> envia <code>POST /login</code> com e-mail e senha <span>Servidor valida a senha com bcrypt</span></li>
+                    <li data-passo="2"><b>Servidor</b> emite o JWT assinado <span><code>jwt.sign</code> com payload, segredo e expiração curta</span></li>
+                    <li data-passo="3"><b>Cliente</b> guarda o token e envia <code>Authorization: Bearer &lt;TOKEN&gt;</code> <span>Identidade viaja a cada requisição</span></li>
+                    <li data-passo="4"><b>Servidor</b> verifica assinatura e expiração <span><code>jwt.verify</code> no middleware <code>ensureAuthenticated</code></span></li>
+                    <li data-passo="5"><b>Servidor</b> libera a resposta da rota protegida <span>Sem token ou token inválido, responde 401</span></li>
+                </ol>
+            </div>
+
+            <div class="grade">
+                <div class="card">
+                    <h2>Sessão em memória x stateless</h2>
+                    <p><b>Sessão tradicional:</b> o servidor guarda o estado de cada usuário. Com vários servidores ou containers, é preciso compartilhar a sessão em um repositório externo.</p>
+                    <p><b>Stateless:</b> o estado de autenticação viaja com o cliente em cada requisição. Qualquer instância verifica o token recebido.</p>
+                </div>
+                <div class="card">
+                    <h2>401 ou 403?</h2>
+                    <dl class="status-def">
+                        <dt><span class="st s4">401</span></dt><dd>Autenticação falhou: token ausente, inválido ou expirado. O servidor não sabe quem você é.</dd>
+                        <dt><span class="st s4">403</span></dt><dd>Autorização negada: identidade válida, mas o papel não permite a ação.</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Cabeçalhos de segurança (Helmet)</h2>
+                <p class="nota">Lidos agora da resposta real do servidor. Helmet é uma camada complementar, não uma correção automática de vulnerabilidades.</p>
+                <div class="tabela-wrap">
+                    <table class="tabela" id="tb-helmet">
+                        <thead><tr><th>Header</th><th>Valor recebido</th><th>Efeito</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <button type="button" class="ghost" id="btn-recarregar-headers">Ler headers de novo</button>
+            </div>
+
+            <div class="grade">
+                <div class="card">
+                    <h2>CORS e política de mesma origem</h2>
+                    <p>Origem é protocolo + domínio + porta. O navegador bloqueia a leitura de respostas entre origens diferentes, a menos que a API autorize com <code>Access-Control-Allow-*</code>.</p>
+                    <dl class="kv">
+                        <dt>Origem desta página</dt><dd><code id="cors-origem">-</code></dd>
+                        <dt>Origens permitidas</dt><dd id="cors-lista">-</dd>
+                    </dl>
+                    <p class="nota">CORS não substitui autenticação. A ausência de <code>Origin</code> (curl, Postman) é aceita, mas isso não concede acesso. Para o JWT trafegar, <code>Authorization</code> precisa estar em <code>allowedHeaders</code>.</p>
+                </div>
+                <div class="card">
+                    <h2>Ordem dos middlewares</h2>
+                    <ol class="ordem">
+                        <li><code>helmet()</code> e <code>cors()</code>: headers e preflight vêm primeiro</li>
+                        <li><code>express.json()</code>: o corpo precede os handlers</li>
+                        <li>Rotas públicas: <code>/login</code> e <code>/saude</code></li>
+                        <li><code>ensureAuthenticated</code> antes das rotas protegidas</li>
+                        <li>Tratador de erros por último</li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Boas práticas e armadilhas</h2>
+                <ul class="lista">
+                    <li>Use sempre HTTPS. O HSTS só funciona sobre HTTPS e não substitui a configuração TLS.</li>
+                    <li>Nunca coloque dados sensíveis no payload: Base64URL é codificado, não criptografado.</li>
+                    <li><code>localStorage</code> é exposto a XSS. Cookie <code>httpOnly</code> é alternativa, mas exige atenção a CSRF. Este painel usa <code>sessionStorage</code>, que também é legível por scripts.</li>
+                    <li>Um JWT não é facilmente revogado antes de expirar. Por isso o acesso é curto.</li>
+                    <li>O segredo fica no <code>.env</code>, fora do repositório, e a API não inicia sem ele.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- Perfil / usuários -->
+        <section class="view" id="view-perfil" data-panel="perfil" hidden>
+            <div class="grade">
+                <div class="card">
+                    <h2>Meu perfil</h2>
+                    <div class="perfil">
+                        <div class="avatar" id="pf-avatar">?</div>
+                        <div>
+                            <strong id="pf-nome">-</strong>
+                            <span id="pf-email" class="nota">-</span>
+                        </div>
+                    </div>
+                    <dl class="kv">
+                        <dt>ID (<code>sub</code>)</dt><dd id="pf-id">-</dd>
+                        <dt>Papel (<code>role</code>)</dt><dd id="pf-role">-</dd>
+                        <dt>Expira (<code>exp</code>)</dt><dd id="pf-exp">-</dd>
+                    </dl>
+                    <button type="button" class="primaria" id="btn-perfil">Atualizar com GET /perfil</button>
+                </div>
+                <div class="card">
+                    <h2>Testar a rota protegida</h2>
+                    <p class="nota">Reproduz o teste do fluxo completo: a mesma rota com e sem credencial.</p>
+                    <div class="botoes">
+                        <button type="button" class="ghost" data-teste="sem">Sem token</button>
+                        <button type="button" class="ghost" data-teste="invalido">Token inválido</button>
+                        <button type="button" class="ghost" data-teste="com">Com token</button>
+                    </div>
+                    <pre class="resp" id="resp-perfil" aria-live="polite">Escolha um teste.</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Administração -->
+        <section class="view" id="view-admin" data-panel="admin" hidden>
+            <div class="card">
+                <h2>Rota <code>/admin</code> protegida por papel</h2>
+                <p class="nota">Autenticação confirma quem é. Autorização decide o que pode fazer. Entre com a conta comum para ver o 403.</p>
+                <div class="botoes">
+                    <button type="button" class="primaria" id="btn-admin">Chamar GET /admin</button>
+                </div>
+                <pre class="resp" id="resp-admin" aria-live="polite">Nenhuma chamada ainda.</pre>
+            </div>
+
+            <div class="card">
+                <h2>Exercício: proteger /admin por role</h2>
+                <p class="nota">Faz login nas duas contas de demonstração e compara a resposta com o esperado.</p>
+                <div class="tabela-wrap">
+                    <table class="tabela" id="tb-exercicio">
+                        <thead><tr><th>Cenário</th><th>Esperado</th><th>Obtido</th><th>Resultado</th></tr></thead>
+                        <tbody>
+                            <tr data-cenario="sem"><td>Sem token</td><td><span class="st s4">401</span></td><td class="obt">-</td><td class="res">-</td></tr>
+                            <tr data-cenario="comum"><td>Token comum</td><td><span class="st s4">403</span></td><td class="obt">-</td><td class="res">-</td></tr>
+                            <tr data-cenario="admin"><td>Token admin válido</td><td><span class="st s2">200</span></td><td class="obt">-</td><td class="res">-</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button type="button" class="ghost" id="btn-exercicio">Executar os três cenários</button>
+            </div>
+
+            <div class="card">
+                <h2>Usuários</h2>
+                <div class="tabela-wrap">
+                    <table class="tabela" id="tb-usuarios">
+                        <thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Papel</th><th></th></tr></thead>
+                        <tbody><tr><td colspan="5" class="vazio">Entre como admin e abra esta tela para listar.</td></tr></tbody>
+                    </table>
+                </div>
+                <h3>Cadastrar usuário</h3>
+                <form id="form-usuario" class="form-linha">
+                    <label>Nome <input id="nu-nome" required></label>
+                    <label>E-mail <input id="nu-email" type="email" required></label>
+                    <label>Senha <input id="nu-senha" type="password" minlength="6" required></label>
+                    <label>Papel
+                        <select id="nu-role"><option value="user">user</option><option value="admin">admin</option></select>
+                    </label>
+                    <button type="submit" class="primaria">Cadastrar</button>
+                </form>
+                <p id="msg-usuario" class="nota" role="status"></p>
+            </div>
+        </section>
+
+        <!-- Consulta CEP -->
+        <section class="view" id="view-cep" data-panel="cep" hidden>
+            <div class="grade">
+                <div class="card">
+                    <h2>Consulta de CEP</h2>
+                    <p class="nota">A API consulta o ViaCEP por você. A rota é protegida e tem timeout de <b id="cep-timeout">3000</b> ms.</p>
+                    <form id="form-cep" class="form-coluna">
+                        <label>CEP
+                            <input id="cep-input" inputmode="numeric" maxlength="9" placeholder="01001-000" required>
+                        </label>
+                        <label id="lb-simular">Simular falha (só em desenvolvimento)
+                            <select id="cep-simular">
+                                <option value="">Nenhuma, consulta real</option>
+                                <option value="timeout">Timeout (504)</option>
+                                <option value="falha">Falha externa (502)</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="primaria">Consultar CEP</button>
+                    </form>
+                    <p class="nota">Para ver o fallback: consulte um CEP com sucesso, depois repita com uma falha simulada. A resposta vem do cache, com aviso.</p>
+                </div>
+                <div class="card">
+                    <h2>Resultado</h2>
+                    <div id="cep-resultado" aria-live="polite"><p class="vazio">Informe um CEP com 8 dígitos.</p></div>
+                    <pre class="resp" id="cep-json" hidden></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h2>Degradação graciosa</h2>
+                <dl class="status-def">
+                    <dt><span class="st s2">200</span></dt><dd>Consulta bem-sucedida, ou fallback do cache com <code>fonte: "cache"</code> e aviso.</dd>
+                    <dt><span class="st s4">400</span></dt><dd>CEP fora do formato de 8 dígitos.</dd>
+                    <dt><span class="st s4">404</span></dt><dd>O ViaCEP respondeu, mas o CEP não existe.</dd>
+                    <dt><span class="st s5">502</span></dt><dd>Falha externa ou resposta HTTP inválida do parceiro, sem cache disponível.</dd>
+                    <dt><span class="st s5">504</span></dt><dd>Timeout: a chamada foi abortada com <code>AbortController</code>, sem cache disponível.</dd>
+                </dl>
+                <p class="nota">CORS é uma política do navegador. A chamada da API ao ViaCEP é de servidor para servidor e não passa por ele. O cache tem validade de 10 minutos e limite de 100 entradas.</p>
+            </div>
+        </section>
+
+        <!-- Inspetor de token -->
+        <section class="view" id="view-token" data-panel="token" hidden>
+            <div class="card">
+                <h2>Inspetor de token</h2>
+                <p class="nota">O token abaixo é o da sua sessão. Cole outro para decodificar.</p>
+                <textarea id="tk-entrada" rows="3" spellcheck="false" aria-label="Token JWT"></textarea>
+                <div class="botoes">
+                    <button type="button" class="primaria" id="btn-decodificar">Decodificar</button>
+                    <button type="button" class="ghost" id="btn-verificar">Verificar no servidor</button>
+                    <button type="button" class="ghost" id="btn-adulterar">Adulterar payload e verificar</button>
+                </div>
+                <p id="tk-erro" class="erro" role="alert" hidden></p>
+                <pre class="jwt" id="tk-colorido" aria-label="Token colorido por parte"></pre>
+                <p class="nota" id="tk-verificacao" role="status"></p>
+            </div>
+
+            <div class="grade tres">
+                <div class="card parte-h">
+                    <h2>Header</h2>
+                    <p class="nota">Algoritmo e tipo de token.</p>
+                    <pre class="resp" id="tk-header">-</pre>
+                </div>
+                <div class="card parte-p">
+                    <h2>Payload</h2>
+                    <p class="nota">Declarações (claims) sobre o usuário. Qualquer pessoa lê.</p>
+                    <pre class="resp" id="tk-payload">-</pre>
+                </div>
+                <div class="card parte-s">
+                    <h2>Signature</h2>
+                    <p class="nota">Permite verificar a integridade.</p>
+                    <pre class="resp" id="tk-assinatura">-</pre>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Claims registradas</h2>
+                <div class="tabela-wrap">
+                    <table class="tabela" id="tb-claims">
+                        <thead><tr><th>Claim</th><th>Valor</th><th>Significado</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="nota"><code>iat</code> e <code>exp</code> são timestamps em segundos desde a época Unix. A API também confere <code>iss</code> e <code>aud</code> na verificação.</p>
+            </div>
+
+            <div class="grade">
+                <div class="card">
+                    <h2>Como o token é protegido</h2>
+                    <pre class="codigo">HMACSHA256(
+  base64url(header) + "." + base64url(payload),
+  SECRET
+)</pre>
+                    <p><b>Integridade:</b> alterar o payload invalida a assinatura. Em HS256, quem conhece o segredo pode assinar e verificar.</p>
+                    <p><b>Algoritmos:</b> HS256 usa um segredo compartilhado. RS256 assina com chave privada e verifica com chave pública.</p>
+                    <p class="aviso">Codificação não é criptografia. Nunca inclua senhas ou dados sensíveis no payload.</p>
+                </div>
+                <div class="card">
+                    <h2>Expiração e refresh token</h2>
+                    <ul class="lista">
+                        <li><b>Acesso curto</b> (15 min a 1 h): limita o dano de vazamentos. Aqui: <code id="tk-exp-config">1h</code>.</li>
+                        <li><b>Expiração:</b> <code>TokenExpiredError</code> gera 401 e o cliente precisa renovar.</li>
+                        <li><b>Renovação:</b> um refresh token de vida longa evita novo login, mas exige armazenamento seguro, rotação e possibilidade de revogação.</li>
+                    </ul>
+                    <p class="nota">Este projeto emite só o token de acesso. Ao expirar, o painel volta para o login.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Histórico -->
+        <section class="view" id="view-log" data-panel="log" hidden>
+            <div class="card">
+                <h2>Histórico de requisições</h2>
+                <p class="nota">Tudo o que o painel enviou à API nesta sessão, com o status devolvido.</p>
+                <div class="tabela-wrap">
+                    <table class="tabela" id="tb-log">
+                        <thead><tr><th>Hora</th><th>Método</th><th>Rota</th><th>Status</th><th>Tempo</th><th>Detalhe</th></tr></thead>
+                        <tbody><tr><td colspan="6" class="vazio">Nenhuma requisição ainda.</td></tr></tbody>
+                    </table>
+                </div>
+                <button type="button" class="ghost" id="btn-limpar-log">Limpar histórico</button>
+            </div>
+        </section>
+    </main>
+    </div>
+
+    <script type="module" src="app.js"></script>
+    </body>
+
+    </html>
