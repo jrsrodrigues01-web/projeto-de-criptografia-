@@ -1,6 +1,27 @@
 {
+<<<<<<< HEAD
   "dependencies": {
     "cors": "^2.8.6",
     "helmet": "^8.3.0"
+=======
+  "name": "projeto-marcos-av2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3"
+>>>>>>> 933a014fb93083e4902c2de1ede559296c29fc12
   }
 }
